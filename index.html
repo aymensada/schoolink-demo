@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Schoolink — démo</title>
+<style>
+  :root { --blue:#1663d8; --blue2:#0e4cad; --orange:#f5920b; --bg:#f4f6fb; --ink:#17233c; --ok:#1db954; --warn:#e23b3b; }
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI',system-ui,-apple-system,sans-serif; }
+  body { background:var(--bg); color:var(--ink); }
+  /* ---------- role chooser ---------- */
+  #chooser { min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:radial-gradient(1200px 600px at 70% -10%, #e8f0ff 0%, var(--bg) 55%); }
+  .welcome { text-align:center; }
+  .logo { width:96px; height:96px; margin:0 auto 18px; border-radius:24px;
+    background:linear-gradient(135deg, var(--blue), var(--blue2)); display:flex; align-items:center; justify-content:center; font-size:44px; }
+  .welcome h1 { font-size:30px; letter-spacing:.5px; }
+  .welcome p { color:#5a6b8c; margin:8px 0 26px; }
+  .roles { display:flex; gap:16px; justify-content:center; }
+  .role { cursor:pointer; border:none; border-radius:14px; padding:16px 28px; font-size:16px; font-weight:700; color:#fff; transition:transform .15s, box-shadow .15s; }
+  .role:hover { transform:translateY(-2px); box-shadow:0 8px 20px rgba(22,99,216,.35); }
+  .role.school { background:var(--orange); }
+  .role.parent { background:var(--blue); }
+  .hint { margin-top:22px; font-size:12px; color:#9aa7c2; }
+  /* ---------- app shell ---------- */
+  .app { display:none; }
+  .app.on { display:block; }
+  .topbar { background:var(--blue); color:#fff; padding:12px 18px; display:flex; align-items:center; gap:12px; position:sticky; top:0; z-index:5; }
+  .topbar.orange { background:var(--orange); }
+  .topbar .back { cursor:pointer; font-size:18px; background:none; border:none; color:#fff; }
+  .topbar b { font-size:17px; }
+  .live { margin-left:auto; background:rgba(255,255,255,.18); padding:4px 12px; border-radius:14px; font-size:12px; font-weight:700; }
+  .live i { display:inline-block; width:8px; height:8px; border-radius:50%; background:#4ade80; margin-right:6px; animation:pulse 1.5s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .wrap { max-width:1080px; margin:0 auto; padding:18px; display:grid; grid-template-columns:1fr 1fr; gap:18px; }
+  @media (max-width:860px){ .wrap { grid-template-columns:1fr; } }
+  .card { background:#fff; border-radius:14px; padding:16px; box-shadow:0 2px 10px rgba(23,35,60,.06); }
+  .card h3 { font-size:14px; color:#5a6b8c; text-transform:uppercase; letter-spacing:.6px; margin-bottom:10px; }
+  /* ---------- map ---------- */
+  .map { border-radius:12px; overflow:hidden; background:#dfe8f4; }
+  svg { display:block; width:100%; min-height:300px; }
+  /* ---------- lists ---------- */
+  .bus-card { display:flex; align-items:center; gap:12px; background:#fff; border-radius:12px; padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 6px rgba(23,35,60,.07); }
+  .bus-badge { width:44px; height:44px; border-radius:10px; background:var(--blue); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:13px; flex:none; }
+  .bus-badge.b2 { background:var(--orange); }
+  .bus-info { flex:1; }
+  .bus-info b { font-size:15px; }
+  .bus-info small { display:block; color:#5a6b8c; font-size:12.5px; margin-top:2px; }
+  .eta { text-align:right; }
+  .eta b { font-size:15px; color:var(--blue); }
+  .eta small { display:block; font-size:11px; color:#9aa7c2; }
+  .stop { border-left:3px solid #dfe6f3; margin-left:10px; padding:8px 0 8px 14px; position:relative; font-size:13.5px; }
+  .stop::before { content:''; position:absolute; left:-5px; top:12px; width:8px; height:8px; border-radius:50%; background:#b9c6de; }
+  .stop.done { border-color:var(--ok); } .stop.done::before { background:var(--ok); }
+  .stop.current { border-color:var(--blue); } .stop.current::before { background:var(--blue); animation:pulse 1.5s infinite; }
+  .stop small { color:#8b97b3; display:block; }
+  /* notifications */
+  .notif { display:flex; gap:10px; padding:10px 0; border-bottom:1px solid #eef1f8; font-size:13.5px; align-items:flex-start; }
+  .notif:last-child { border-bottom:none; }
+  .notif .ic { font-size:17px; }
+  .notif small { display:block; color:#9aa7c2; font-size:11.5px; }
+  .notif.new { background:#f0f6ff; border-radius:8px; }
+  /* roster */
+  .row { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #eef1f8; font-size:14px; }
+  .row:last-child { border-bottom:none; }
+  .avatar { width:30px; height:30px; border-radius:50%; background:#dbe6fa; color:var(--blue); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; }
+  .tag { margin-left:auto; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:10px; }
+  .tag.on { background:#e3f7ec; color:#178a3d; }
+  .tag.off { background:#fdeaea; color:#c02626; }
+  .tag.pending { background:#fff4dd; color:#a06a00; }
+  button.act { margin-left:8px; border:none; border-radius:8px; padding:5px 12px; font-size:12px; font-weight:700; cursor:pointer; }
+  .act.on { background:#e3f7ec; color:#178a3d; }
+  .act.off { background:#fdeaea; color:#c02626; }
+  .kpi-row { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+  .kpi { background:#fff; border-radius:12px; padding:12px; text-align:center; box-shadow:0 1px 6px rgba(23,35,60,.07); }
+  .kpi b { font-size:22px; color:var(--blue); }
+  .kpi small { display:block; font-size:11px; color:#9aa7c2; text-transform:uppercase; letter-spacing:.5px; margin-top:2px; }
+  .foot { text-align:center; color:#9aa7c2; font-size:11px; padding:14px; }
+</style>
+</head>
+<body>
+
+<!-- ROLE CHOOSER -->
+<div id="chooser">
+  <div class="welcome">
+    <div class="logo">🚌</div>
+    <h1>Schoolink</h1>
+    <p>Bienvenue sur Schoolink — sécurité du transport scolaire au Maroc</p>
+    <div class="roles">
+      <button class="role parent"  onclick="openApp('parent')">👪 Parent</button>
+      <button class="role school" onclick="openApp('school')">🏫 École</button>
+    </div>
+    <div class="hint">Démo interactive — les bus bougent en direct, aucune donnée réelle</div>
+  </div>
+</div>
+
+<!-- PARENT APP -->
+<div id="app-parent" class="app">
+  <div class="topbar">
+    <button class="back" onclick="closeApp()">‹</button><b>Parent — Suivi en direct</b>
+    <span class="live"><i></i>EN DIRECT</span>
+  </div>
+  <div class="wrap">
+    <div>
+      <div class="card">
+        <h3>Bus 1 · En route vers École Al Amal</h3>
+        <div class="map" id="map-parent"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>Prochain arrêt</h3>
+        <div id="parent-stops"></div>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Notifications — Ahmed Benali</h3>
+        <div id="parent-notifs"></div>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h3>État</h3>
+        <div class="bus-card">
+          <div class="bus-badge">B1</div>
+          <div class="bus-info"><b>Bus 1</b><small id="p-state">Chargement…</small></div>
+          <div class="eta"><b id="p-eta">–</b><small>arrivée estimée</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Schoolink démo — simulation locale</div>
+</div>
+
+<!-- SCHOOL APP -->
+<div id="app-school" class="app">
+  <div class="topbar orange">
+    <button class="back" onclick="closeApp()">‹</button><b>École — Tableau de bord</b>
+    <span class="live"><i></i>EN DIRECT</span>
+  </div>
+  <div class="wrap" style="grid-template-columns:1fr">
+    <div class="kpi-row">
+      <div class="kpi"><b id="k-bus">2</b><small>Bus actifs</small></div>
+      <div class="kpi"><b id="k-aboard">0</b><small>Élèves à bord</small></div>
+      <div class="kpi"><b id="k-soon">08:12</b><small>Arrivée est. Bus 1</small></div>
+    </div>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:18px;">
+      <div>
+        <div class="card">
+          <h3>Bus disponibles</h3>
+          <div class="bus-card"><div class="bus-badge">B1</div>
+            <div class="bus-info"><b>Bus 1</b><small id="s-b1">…</small></div>
+            <div class="eta"><b id="s-b1-eta">–</b><small>ETA école</small></div></div>
+          <div class="bus-card"><div class="bus-badge b2">B2</div>
+            <div class="bus-info"><b>Bus 2</b><small>Stationné au collège Ibn Tofail · en attente</small></div>
+            <div class="eta"><b style="color:#9aa7c2">—</b><small></small></div></div>
+          <div class="map" style="margin-top:6px" id="map-school"></div>
+        </div>
+      </div>
+      <div>
+        <div class="card">
+          <h3>Élèves — Bus 1 <span style="float:right;color:#9aa7c2;text-transform:none" id="aboard-count"></span></h3>
+          <div id="roster"></div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <h3>Journal du trajet</h3>
+          <div id="school-log"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Schoolink démo — simulation locale</div>
+</div>
+
+<script>
+/* ============ data ============ */
+const STUDENTS = [
+  {n:"Sara El Mansouri", i:"SM"}, {n:"Yassine Idrissi", i:"YI"},
+  {n:"Laila Chraibi", i:"LC"},   {n:"Adam Ouirdi", i:"AO"},
+  {n:"Nora Belkacem", i:"NB"},   {n:"Omar Tazi", i:"OT"},
+];
+STUDENTS.forEach(s => s.aboard = false);
+const STOPS = [
+  {n:"Dépôt · Départ",                d:0.00},
+  {n:"Arrêt Hay Riad",                d:0.22},
+  {n:"Arrêt Avenue Mohammed V",       d:0.45},
+  {n:"Arrêt Quartier Al Amal",        d:0.68},
+  {n:"École Al Amal · Arrivée",       d:1.00},
+];
+/* route through a stylised street grid */
+const ROUTE = [[40,420],[40,300],[150,300],[150,180],[300,180],[300,110],[430,110],[430,60],[540,60]];
+
+/* ============ map drawing ============ */
+function drawMap(elId){
+  const el = document.getElementById(elId);
+  let streets = "";
+  for (let x=20; x<600; x+=95) streets += `<line x1="${x}" y1="0" x2="${x}" y2="460" stroke="#c9d6ea" stroke-width="10"/>`;
+  for (let y=40; y<460; y+=90) streets += `<line x1="0" y1="${y}" x2="620" y2="${y}" stroke="#c9d6ea" stroke-width="10"/>`;
+  const pts = ROUTE.map(p=>p.join(",")).join(" ");
+  el.innerHTML = `<svg viewBox="0 0 620 460" preserveAspectRatio="xMidYMid meet">${streets}
+    <polyline points="${pts}" fill="none" stroke="#1663d8" stroke-width="5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".85"/>
+    <g id="${elId}-stops"></g>
+    <g id="${elId}-bus"></g></svg>`;
+  const g = document.getElementById(elId+"-stops");
+  STOPS.forEach((s,i)=>{
+    const [x,y] = pointAt(s.d);
+    g.innerHTML += `<circle cx="${x}" cy="${y}" r="7" fill="#fff" stroke="#1663d8" stroke-width="3"/>
+      <text x="${x+12}" y="${y+4}" font-size="11" fill="#5a6b8c" font-family="sans-serif">${i===0?"Dépôt":(i===STOPS.length-1?"École":s.n.replace("Arrêt ",""))}</text>`;
+  });
+}
+function pointAt(t){
+  const segs=[]; let total=0;
+  for(let i=0;i<ROUTE.length-1;i++){
+    const dx=ROUTE[i+1][0]-ROUTE[i][0], dy=ROUTE[i+1][1]-ROUTE[i][1];
+    const L=Math.hypot(dx,dy); segs.push({a:ROUTE[i],dx,dy,L,acc:total}); total+=L;
+  }
+  let dist=t*total;
+  for(const s of segs){
+    if(dist<=s.L){ return [s.a[0]+s.dx*(dist/s.L), s.a[1]+s.dy*(dist/s.L)]; }
+    dist-=s.L;
+  }
+  return ROUTE[ROUTE.length-1];
+}
+
+/* ============ simulation ============ */
+let progress=0, aboardCount=0, started=false, log=[], notifs=[], tripMin=7*60+30; // 07:30 départ
+const TRIP_LEN_MIN=42;
+function fmt(min){ const h=Math.floor(min/60), m=Math.round(min%60); return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0"); }
+
+function boardAllAt(stopIdx){
+  if(stopIdx===1 && !STOPS[1].done){ STOPS[1].done=true; setAboard(["Sara El Mansouri","Yassine Idrissi"],1); }
+  if(stopIdx===2 && !STOPS[2].done){ STOPS[2].done=true; setAboard(["Laila Chraibi","Adam Ouirdi"],2); }
+  if(stopIdx===3 && !STOPS[3].done){ STOPS[3].done=true; setAboard(["Nora Belkacem","Omar Tazi"],3); }
+}
+function setAboard(names, stopIdx){
+  names.forEach(n=>{ const s=STUDENTS.find(x=>x.n===n); if(s && !s.aboard){ s.aboard=true; aboardCount++; addLog(`✔ ${n.split(" ")[0]} est monté(e) — ${STOPS[stopIdx].n.replace("Arrêt ","")}`); } });
+  notify("🧑‍🎓","Votre enfant est monté(e) dans le bus", "à "+fmt(tripMin)+" aujourd'hui", names.includes("Yassine Idrissi")||names.includes("Adam Ouirdi"));
+}
+function notify(icon, title, when, mine){
+  notifs.unshift({icon,title,when,mine,ts:fmt(tripMin)});
+  if(notifs.length>6) notifs.pop();
+  renderParentNotifs();
+}
+function addLog(txt){ log.unshift({txt, ts:fmt(tripMin)}); if(log.length>7) log.pop(); renderLog(); }
+
+function tick(){
+  progress += 0.0022;
+  tripMin = 7*60+30 + progress*TRIP_LEN_MIN;
+  if(progress>=1){ progress=1;
+    if(!STOPS[4].done){ STOPS[4].done=true;
+      addLog("🏫 Arrivée à École Al Amal — trajet terminé");
+      notify("✅","Arrivé à l'école","à 08:12 aujourd'hui", true);
+      STUDENTS.forEach(s=>{ if(!s.aboard){ s.aboard=true; aboardCount++; } });
+    }
+  }
+  // current stop detection
+  let cur=0; STOPS.forEach((s,i)=>{ if(progress>=s.d) cur=i; });
+  boardAllAt(cur);
+  // bus marker
+  const [bx,by]=pointAt(progress);
+  ["map-parent","map-school"].forEach(id=>{
+    const g=document.getElementById(id+"-bus");
+    if(g) g.innerHTML=`<g transform="translate(${bx-14},${by-16})">
+      <circle cx="14" cy="14" r="16" fill="#1663d8" opacity=".18"/>
+      <circle cx="14" cy="14" r="14" fill="#1663d8"/>
+      <circle cx="14" cy="9" r="5" fill="#fff"/>
+      <rect x="5" y="15" width="18" height="8" rx="3" fill="#fff"/>
+      <text x="14" y="21.5" text-anchor="middle" font-size="7" font-weight="700" fill="#1663d8" font-family="sans-serif">B1</text></g>`;
+  });
+  // parent side
+  const remain=Math.max(0, 1-progress);
+  document.getElementById("p-eta").textContent = fmt(tripMin + remain*TRIP_LEN_MIN*0.15);
+  document.getElementById("p-state").textContent = progress>=1 ? "Trajet terminé · à l'école" :
+    (cur===0 ? "En approche de Hay Riad" : "En route · après "+STOPS[cur].n.replace("Arrêt ",""));
+  let stopsHtml="";
+  STOPS.forEach((s,i)=>{ const cls = progress>=s.d ? (i===cur?"current":(i<cur?"done":"")) : "";
+    if(i>0) stopsHtml+=`<div class="stop ${cls}">${s.n}<small>${progress>=s.d?(i===cur?"bus ici maintenant":"dépassé"):"à venir"}</small></div>`; });
+  document.getElementById("parent-stops").innerHTML=stopsHtml;
+  // school side
+  document.getElementById("s-b1").textContent = `15 élèves · En circulation · Arrivée estimée ${document.getElementById("p-eta").textContent}`;
+  document.getElementById("s-b1-eta").textContent = document.getElementById("p-eta").textContent;
+  document.getElementById("k-soon").textContent = document.getElementById("p-eta").textContent;
+  document.getElementById("k-aboard").textContent = aboardCount+" / "+STUDENTS.length;
+  renderRoster();
+  requestAnimationFrame(()=>{});
+}
+setInterval(tick, 120);
+
+/* ============ renderers ============ */
+function renderRoster(){
+  document.getElementById("roster").innerHTML = STUDENTS.map(s=>`
+    <div class="row"><div class="avatar">${s.i}</div>
+      <span>${s.n}</span>
+      <span class="tag ${s.aboard?"on":"off"}">${s.aboard?"À bord":"Absent"}</span>
+    </div>`).join("");
+  document.getElementById("aboard-count").textContent = aboardCount+" à bord";
+}
+function renderParentNotifs(){
+  document.getElementById("parent-notifs").innerHTML = notifs.map((n,i)=>`
+    <div class="notif ${i===0?"new":""}"><div class="ic">${n.icon}</div>
+      <div>${n.title}<small>${n.when}</small></div></div>`).join("")
+    || `<div class="notif"><div class="ic">🕐</div><div>Le trajet commence à 07:30<small>vous serez notifié(e) ici</small></div></div>`;
+}
+function renderLog(){
+  document.getElementById("school-log").innerHTML = log.map(l=>`
+    <div class="notif"><div class="ic">•</div><div>${l.txt}<small>${l.ts}</small></div></div>`).join("")
+    || `<div class="notif"><div class="ic">•</div><div>Le bus démarre depuis le dépôt<small>07:30</small></div></div>`;
+}
+
+/* seed so screens never look empty */
+notify("🧑‍🎓","Votre enfant est monté(e) dans le bus","à 07:45 aujourd'hui", true);
+notify("✅","Arrivé à l'école","à 08:10 aujourd'hui", false);
+renderParentNotifs(); renderLog(); renderRoster();
+drawMap("map-parent"); drawMap("map-school");
+setAboard(["Sara El Mansouri","Yassine Idrissi"],1);
+
+/* ============ nav ============ */
+function openApp(which){
+  document.getElementById("chooser").style.display="none";
+  document.getElementById("app-"+which).classList.add("on");
+  window.scrollTo(0,0);
+}
+function closeApp(){
+  document.querySelectorAll(".app").forEach(a=>a.classList.remove("on"));
+  document.getElementById("chooser").style.display="flex";
+}
+</script>
+</body>
+</html>
